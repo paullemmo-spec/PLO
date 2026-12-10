@@ -1822,7 +1822,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='10 Dec 2026 \u00b7 v15';
+var APP_VERSION='11 Dec 2026 \u00b7 v16';
 var MENU_TOOLS=QA_LIST.concat([['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
@@ -2069,9 +2069,11 @@ function drawAdd(focus){
   var rn=recentNames(tab, A.kind);
   if(rn.length) h+='<div class="chips" style="margin-top:8px">'+rn.map(function(n){ return '<button class="chip soft" onclick="A.name=\''+jsq(n)+'\';$(\'nm\').value=A.name;autoCol();upd()">'+(brandOf(n)?'<img src="'+logoUrl(brandOf(n))+'" alt="" onerror="this.remove()">':'')+esc(n)+'</button>'; }).join('')+'</div>';
   if(A.kind==='out') h+='<div class="lbl2">Pay with</div><div class="toggle2"><button class="'+(A.ap?'':'on')+'" onclick="A.ap=false;drawAdd()">Pay now</button><button class="'+(A.ap?'on':'')+'" onclick="A.ap=true;drawAdd()">Afterpay \u00b7 4 payments</button></div>';
-  if(A.kind==='out'&&A.ap){ var pd=apDay(); h+='<div class="lbl2">Your Afterpay payment day</div><div class="chips">'
+  if(A.kind==='out'&&A.ap){ var pd=apDay(); h+='<div class="lbl2">Your Afterpay payment day</div><div class="chips" style="flex-wrap:wrap;overflow:visible">'
     +[[-1,'Same as purchase'],[1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']].map(function(o){ return '<button class="chip '+(pd===o[0]?'on':'')+'" onclick="setApDay(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
-    +'<div class="lbl2">First payment</div><div class="toggle2"><button class="'+(apFirst()==='now'?'on':'')+'" onclick="setApFirst(\'now\')">When I buy it</button><button class="'+(apFirst()==='later'?'on':'')+'" onclick="setApFirst(\'later\')">No payment upfront</button></div>'; }
+    +'<div class="lbl2">First payment</div><div class="chips" style="flex-wrap:wrap;overflow:visible">'
+    +[['now','When I buy it'],['later','No upfront (8\u201314 days)'],['2w','In 2 weeks'],['pick','Pick a date']].map(function(o){ return '<button class="chip '+(apFirst()===o[0]?'on':'')+'" onclick="setApFirst(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
+    +(apFirst()==='pick'?'<label class="field"><span class="fl">First payment on</span><input type="date" value="'+(A.apStart||'')+'" min="'+A.date+'" onchange="A.apStart=this.value;upd()"></label>':''); }
   var L=ledgers();
   if(L.length>1) h+='<div class="lbl2">'+(A.ap&&A.kind==='out'?'Which account pays it':'Account')+'</div><div class="chips">'+L.map(function(x){ return '<button class="chip '+(x.name===A.tab?'on':'')+'" onclick="A.tab=\''+jsq(x.name)+'\';A.col=pickCol(tabByName(A.tab));drawAdd()">'+esc(short(x.name))+'</button>'; }).join('')+'</div>';
   var cols=tab.layout.amounts.filter(function(a){ return A.kind==='in'?a.kind==='in':a.kind!=='in'; });
@@ -2092,16 +2094,18 @@ function apName(){ var n=tidyName(A.name)||'Purchase'; return /^afterpay\b/i.tes
 function apDay(){ var v=store('bt_apday'); return v==null||v===''?-1:+v; }
 /* 'now': 1st at checkout, 2nd on the payment day at least 2 weeks later.
    'later' (no payment upfront): 1st on the payment day 8-14 days after the purchase (14 days with no payment day). Then every 2 weeks. */
-function apFirst(){ return store('bt_apfirst')==='later'?'later':'now'; }
+function apFirst(){ if(A.apFirst) return A.apFirst; var v=store('bt_apfirst'); return v==='later'||v==='2w'?v:'now'; }
 function apDates(){ var d=apDay(), first;
   function onDay(from){ if(d>=0){ while(parseYmd(from).getDay()!==d) from=addDays(from,1); } return from; }
+  if(apFirst()==='pick'){ first=A.apStart&&A.apStart>=A.date?A.apStart:addDays(A.date,14); return [first, addDays(first,14), addDays(first,28), addDays(first,42)]; }
+  if(apFirst()==='2w'){ first=onDay(addDays(A.date,14)); return [first, addDays(first,14), addDays(first,28), addDays(first,42)]; }
   if(apFirst()==='later'){ first=d>=0?onDay(addDays(A.date,8)):addDays(A.date,14); return [first, addDays(first,14), addDays(first,28), addDays(first,42)]; }
   first=onDay(addDays(A.date,14)); return [A.date, first, addDays(first,14), addDays(first,28)]; }
 /* Like Afterpay: the first three are rounded up to the cent, the last one takes the difference (e.g. $50.94 = 12.74 x 3 + 12.72). */
 function apPlan(){ var total=Math.round(num(A.amount)*100), per=Math.ceil(total/4), ds=apDates(), out=[];
   for(var k=0;k<4;k++) out.push({date:ds[k], amt:(k<3?per:total-per*3)/100, name:apName()+' '+(k+1)+' of 4'});
   return out; }
-function setApFirst(v){ store('bt_apfirst',v); drawAdd(); }
+function setApFirst(v){ if(v==='pick'){ var cur=apDates()[0]; A.apFirst='pick'; if(!A.apStart) A.apStart=cur; } else { A.apFirst=null; store('bt_apfirst',v); } drawAdd(); }
 function setApDay(v){ store('bt_apday',v); drawAdd(); }
 function updAp(){ var tab=tabByName(A.tab), p=$('prev'), col=tab.layout.amounts.filter(function(a){return a.i===A.col;})[0], amt=Math.round(num(A.amount)*100)/100;
   $('saveBtn').textContent='Add 4 Afterpay payments';
@@ -2111,7 +2115,9 @@ function updAp(){ var tab=tabByName(A.tab), p=$('prev'), col=tab.layout.amounts.
   $('saveBtn').disabled=!!missing.length;
   p.innerHTML='<b>'+money(amt,tab)+'</b> split into 4 payments from <b>'+esc(short(tab.name))+'</b>, '+esc(short(col.name))+':'
     +'<div class="card" style="margin-top:8px">'+plan.map(function(x){ return '<div class="tx"><span class="nm">'+esc(dayLabel(x.date))+'<small>'+esc(x.name)+'</small></span><span class="amt">'+money(x.amt,tab)+'</span></div>'; }).join('')+'</div>'
-    +'<div style="margin-top:8px">'+(apFirst()==='later'
+    +'<div style="margin-top:8px">'+(apFirst()==='pick'?'Nothing is paid on the day you buy it. The first payment is on the date you picked, then every 2 weeks.'
+      :apFirst()==='2w'?'Nothing is paid on the day you buy it. The first payment is 2 weeks later'+(apDay()>=0&&parseYmd(addDays(A.date,14)).getDay()!==apDay()?', moved to the next '+WD_N[apDay()]:'')+', then every 2 weeks.'
+      :apFirst()==='later'
         ?'Nothing is paid on the day you buy it. The first payment is '+(apDay()>=0?'the first '+WD_N[apDay()]+' at least 8 days after the purchase':'2 weeks after the purchase')+', then every 2 weeks.'
         :'The first is paid when you buy it'+(apDay()>=0?', then '+WD_N[apDay()]+'s, starting with the first '+WD_N[apDay()]+' at least 2 weeks after the purchase':', then every 2 weeks')+'.')
       +' This matches how Afterpay schedules it. Your choices are remembered for next time.</div>'
