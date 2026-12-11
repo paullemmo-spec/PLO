@@ -1776,6 +1776,43 @@ function viewInsights(){
   if(S.plan==='sheet') return viewSheet(tab, tabs);
   return viewSpend(tab, tabs);
 }
+/* ---------- related names: so moving one item can bring its family with it ---------- */
+var FAMILIES={
+ golf:['golf','driving range','range','drummond','gardiners run','sanctuary lakes','derrimut','links','country club','tee time','green fee','putt','callaway','titleist','taylormade','pro shop','golf cart','topgolf','top golf','eastern golf','rich river'],
+ gym:['gym','fitstop','f45','anytime fitness','snap fitness','jetts','pilates','yoga','boxing','crossfit','personal train'],
+ footy:['footy','afl','mcg','marvel','ticketek','ticketmaster','match'],
+ coffee:['coffee','cafe','espresso','latte'],
+ fastfood:['maccas','mcdonald','kfc','hungry jack','subway','red rooster','oporto','guzman','zambrero','nando','grill\'d','grilld','burger','pizza','domino','yo chi','sushi'],
+ delivery:['uber eats','ubereats','doordash','door dash','menulog','deliveroo','take out','takeout'],
+ supermarket:['coles','woolies','woolworths','aldi','iga','costco','foodworks','harris farm','asian grocer','groceries'],
+ fuel:['petrol','fuel','bp ','shell','caltex','ampol','united petrol','7-eleven','7 eleven'],
+ streaming:['netflix','spotify','kayo','youtube','disney','stan','binge','apple tv','soundcloud','prime video','google one','icloud'],
+ telco:['phone','internet','telstra','optus','vodafone','nbn','linkd'],
+ chemist:['chemist','pharmacy','priceline','prescription'],
+ betting:['sportsbet','ladbrokes','bet365','tab ','crown','pokies'],
+ vape:['vape','quit clinic'],
+ parking:['parking','toll','linkt','citylink','eastlink','car wash','octopus'],
+ hair:['haircut','barber','hair','nails'],
+ bnpl:['afterpay','zip pay','zippay','humm','klarna'],
+ clothes:['iconic','uniqlo','myer','david jones','strandbags','clothing','zara','cotton on','glue store','new look'],
+ health:['doctor','updoc','osteo','physio','dentist','gynaecolog','clinic','health insurance'],
+ transfer:['transfer','from savings','to spending','savings','wise']
+};
+var STOP={paul:1,flo:1,the:1,and:1,of:1,'for':1,to:1,from:1,my:1,our:1,afterpay:1,payment:1,extra:1,new:1,club:1,store:1,shop:1,au:1,pty:1,ltd:1};
+function famOf(name){ var s=' '+repKey(name)+' ';
+  for(var f in FAMILIES){ var ks=FAMILIES[f]; for(var j=0;j<ks.length;j++){ var k=ks[j]; if(k.length<=4?(new RegExp('(^|[^a-z])'+k.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)')).test(s):s.indexOf(k)>=0) return f; } }
+  return null; }
+function words(name){ return repKey(name).split(/[^a-z0-9']+/).filter(function(w){ return w.length>2&&!STOP[w]&&!/^\d+$/.test(w); }); }
+/* names that look like the same kind of thing: same family, or sharing a real word */
+function similarNames(name, cat){ var fam=famOf(name), ws=words(name), r=repRange(), seen={}, out=[];
+  repItemsAll(addDays(S.data.today,-730),addDays(S.data.today,400)).forEach(function(i){ if(i.kind!=='out'||seen[i.key]||i.key===repKey(name)) return; seen[i.key]=1;
+    if(catOf(i.name,i.col)===cat) return;
+    var why=null, f2=famOf(i.name);
+    if(fam&&f2===fam) why='same kind of spend';
+    else { var w2=words(i.name); for(var a=0;a<ws.length;a++) if(w2.indexOf(ws[a])>=0){ why='also has “'+ws[a]+'”'; break; } }
+    if(why) out.push({name:i.name,key:i.key,cat:catOf(i.name,i.col),why:why}); });
+  return {fam:fam, list:out}; }
+
 /* ======================= REPORTS: month by month, in vs out, biggest, next 12 months, categories ======================= */
 var CATS=['Groceries','Petrol','Food & takeaway','Entertainment','Sport & fitness','Bills & utilities','Subscriptions','Rent & home','Loans & Afterpay','Health & beauty','Car & transport','Shopping','Gifts','Travel','Transfers','Other'];
 var CAT_RULES=[
@@ -1799,15 +1836,18 @@ function catMap(){ var m={}, srv=(S.data&&S.data.cats)||{}, loc={}; try{ loc=JSO
   Object.keys(loc).forEach(function(k){ m[k]=loc[k]; }); Object.keys(srv).forEach(function(k){ m[k]=srv[k]; }); return m; }
 function repKey(name){ return String(name||'').toLowerCase().replace(/\s+\d+\s+of\s+\d+\s*$/,'').replace(/\s+/g,' ').trim(); }
 function catOf(name, colName){ var k=repKey(name), m=catMap(); if(m[k]) return m[k];
+  var fam=famOf(name); if(fam&&m['group:'+fam]) return m['group:'+fam];
   var s=' '+k+' '; for(var r=0;r<CAT_RULES.length;r++) for(var j=0;j<CAT_RULES[r][1].length;j++) if(s.indexOf(CAT_RULES[r][1][j])>=0) return CAT_RULES[r][0];
   var c=String(colName||'').toLowerCase(); if(/saving|transfer/.test(c)) return 'Transfers'; if(/grocer/.test(c)) return 'Groceries'; if(/petrol|fuel/.test(c)) return 'Petrol';
   return 'Other'; }
 function allCats(){ var set={}; CATS.forEach(function(c){ set[c]=1; }); var m=catMap(); Object.keys(m).forEach(function(k){ set[m[k]]=1; }); return Object.keys(set); }
-/* every item across the chosen accounts, with its category */
-function repItems(from, to){ var out=[], tabs=S.repAcct==='all'?ledgers():[tabByName(S.repAcct)||curTab()];
+/* every item across the chosen accounts (or all of them), with its category */
+function repItemsIn(tabs, from, to){ var out=[];
   tabs.forEach(function(tb){ if(!tb) return; tb.days.forEach(function(d){ if(d.date<from||d.date>to) return;
-    dayItems(tb,d).forEach(function(i){ if(!(i.amt>0)) return; out.push({tab:tb.name,date:d.date,name:i.name,key:repKey(i.name),amt:i.amt,kind:i.kind,cat:catOf(i.name,i.col)}); }); }); });
+    dayItems(tb,d).forEach(function(i){ if(!(i.amt>0)) return; out.push({tab:tb.name,date:d.date,r:d.r,name:i.name,key:repKey(i.name),amt:i.amt,kind:i.kind,col:i.col,cat:catOf(i.name,i.col)}); }); }); });
   return out; }
+function repItems(from, to){ return repItemsIn(S.repAcct==='all'?ledgers():[tabByName(S.repAcct)||curTab()], from, to); }
+function repItemsAll(from, to){ return repItemsIn(ledgers(), from, to); }
 function repRange(){ var t=S.data.today, y=+t.slice(0,4);
   if(S.repPeriod==='year') return [y+'-01-01',t,'This year'];
   if(S.repPeriod==='last') return [(y-1)+'-01-01',(y-1)+'-12-31',String(y-1)];
@@ -1836,7 +1876,25 @@ function hbars(list, total, tab, tapFn){ var mx=list.length?list[0].v:1;
   return list.map(function(x,i){ return '<div class="bar" '+(tapFn?'style="cursor:pointer" onclick="'+tapFn(x,i)+'"':'')+'><div class="t"><span style="display:flex;align-items:center;gap:8px;min-width:0">'+(x.logo?logoHtml(x.name,'out'):'')+'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.name)+(x.sub?'<small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">'+esc(x.sub)+'</small>':'')+'</span></span><span style="white-space:nowrap">'+money(x.v,tab)+(total?'<small style="color:var(--ink3);font-weight:400"> · '+Math.round(x.v/total*100)+'%</small>':'')+'</span></div><div class="track"><div class="fill" style="width:'+Math.max(2,x.v/mx*100)+'%"></div></div></div>'; }).join(''); }
 function groupBy(items, keyFn, nameFn){ var by={}; items.forEach(function(i){ var k=keyFn(i); if(!by[k]) by[k]={key:k,name:nameFn(i),v:0,n:0,cat:i.cat,tab:i.tab}; by[k].v+=i.amt; by[k].n++; });
   return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a,b){ return b.v-a.v; }); }
+/* ---------- tap anything: the transactions behind it ---------- */
+var TXR=[];
+function txReg(title, items, name){ TXR.push({title:title,items:items,name:name||''}); if(TXR.length>200) TXR.shift(); return TXR.length-1+(TXR._base||0); }
+function txTap(title, items, name){ var id=txReg(title,items,name); return 'openTx('+id+')'; }
+function openTx(id){ var e=TXR[id-(TXR._base||0)]; if(!e) return; var its=e.items.slice().sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; }), tb=curTab();
+  var tot=its.reduce(function(a,i){return a+i.amt;},0), names={}; its.forEach(function(i){ names[i.key]=1; }); var one=Object.keys(names).length===1;
+  var h=sheetHead(esc(e.title))+'<div class="stats3"><div class="stat"><span>Transactions</span><b>'+its.length+'</b></div><div class="stat"><span>Total</span><b>'+money(tot,tb)+'</b></div><div class="stat"><span>Average</span><b>'+money(its.length?tot/its.length:0,tb)+'</b></div></div>';
+  if(e.name){ var c=catOf(e.name,its[0]&&its[0].col); h+='<button class="toggle" style="width:100%;margin-top:10px" onclick="closeSheet();setTimeout(function(){openCat(\''+jsq(e.name)+'\',\''+jsq(c)+'\')},300)"><span style="text-align:left">Category: <b>'+esc(c)+'</b><small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">Tap to move it (and similar spends) to another category</small></span><span class="s" style="color:var(--ink3)">\u203a</span></button>'; }
+  var lastM='', shown=its.slice(0,400);
+  h+='<div class="card" style="margin-top:12px">';
+  shown.forEach(function(i){ var m=i.date.slice(0,7);
+    if(m!==lastM){ lastM=m; var mt=its.filter(function(x){ return x.date.slice(0,7)===m; }).reduce(function(a,x){return a+x.amt;},0);
+      h+='<div class="bar" style="padding:9px 16px;background:var(--chip-bg)"><div class="t" style="font-size:12.5px;color:var(--ink2)"><b>'+esc(monLab(m,true))+'</b><span>'+money(mt,tb)+'</span></div></div>'; }
+    h+='<button class="tx" onclick="closeSheet();setTimeout(function(){openDay(\''+jsq(i.tab)+'\','+i.r+')},300)">'+logoHtml(i.name,i.kind)+'<span class="nm">'+esc(one?dayLabel(i.date):i.name)+'<small>'+esc((one?'':dayLabel(i.date)+' \u00b7 ')+short(i.tab)+' \u00b7 '+i.cat)+'</small></span><span class="amt'+(i.kind==='in'?' in':'')+'">'+(i.kind==='in'?'+':'\u2212')+money(i.amt,tb)+'</span></button>'; });
+  h+='</div>'+(its.length>shown.length?'<p class="note">Showing the latest 400 of '+its.length+'.</p>':'')+'<p class="note">Tap a transaction to open that day.</p></div><div class="ft"></div>';
+  openSheet(h); }
+
 function viewSpend(tab, tabs){
+  TXR._base=(TXR._base||0)+TXR.length; TXR.length=0;
   if(!S.repAcct) S.repAcct='all'; if(!S.repPeriod) S.repPeriod='12';
   var L=ledgers(), tb0=curTab(), rg=repRange(), from=rg[0], to=rg[1], withT=!!S.repTransfers;
   var items=repItems(from,to), spend=items.filter(function(i){ return i.kind==='out' && (withT||i.cat!=='Transfers'); }), inc=items.filter(function(i){ return i.kind==='in' && (withT||i.cat!=='Transfers'); });
@@ -1855,8 +1913,8 @@ function viewSpend(tab, tabs){
   h+='<h2>Month by month</h2><div class="card" style="padding:14px 12px 8px">'+barsSvg(months.map(function(m){ return {key:m,label:monLab(m).slice(0,3),v:byM[m]}; }),{sel:S.repMonth,onTap:"S.repMonth='$K';render()"})+'</div>';
   var mItems=spend.filter(function(i){ return i.date.slice(0,7)===S.repMonth; }), mTot=mItems.reduce(function(a,i){return a+i.amt;},0);
   var mTop=groupBy(mItems,function(i){return i.key;},function(i){return i.name;}).slice(0,5);
-  h+='<div class="card" style="margin-top:10px"><div class="bar"><div class="t"><b>'+esc(monLab(S.repMonth,true))+'</b><b>'+money(mTot,tb0)+'</b></div><div class="s" style="font-size:12.5px;color:var(--ink3);margin-top:4px">'+(mTot>avg?'↑ '+money(mTot-avg,tb0)+' above':'↓ '+money(avg-mTot,tb0)+' below')+' your monthly average · tap another month to compare</div></div>'
-    +hbars(mTop.map(function(x){ return {name:x.name,v:x.v,logo:1,sub:x.cat+(x.n>1?' · '+x.n+' times':'')}; }),mTot,tb0)+'</div>';
+  h+='<div class="card" style="margin-top:10px"><div class="bar" style="cursor:pointer" onclick="'+txTap(monLab(S.repMonth,true),mItems)+'"><div class="t"><b>'+esc(monLab(S.repMonth,true))+' \u00b7 '+mItems.length+' transactions \u203a</b><b>'+money(mTot,tb0)+'</b></div><div class="s" style="font-size:12.5px;color:var(--ink3);margin-top:4px">'+(mTot>avg?'↑ '+money(mTot-avg,tb0)+' above':'↓ '+money(avg-mTot,tb0)+' below')+' your monthly average · tap another month to compare</div></div>'
+    +hbars(mTop.map(function(x){ return {name:x.name,v:x.v,logo:1,key:x.key,sub:x.cat+(x.n>1?' \u00b7 '+x.n+' times':'')}; }),mTot,tb0,function(x){ return txTap(x.name+' \u00b7 '+monLab(S.repMonth),mItems.filter(function(i){return i.key===x.key;}),x.name); })+'</div>';
   // 2. overall: money in vs money out
   h+='<h2>Money in vs money out</h2><div class="card" style="padding:14px 12px 8px">'+barsSvg(months.map(function(m){ return {key:m,label:monLab(m).slice(0,3),v:byM[m],v2:inM[m]}; }),{c1:'var(--accent,var(--blue))',c2:'var(--good)'})
     +'<div style="display:flex;gap:16px;font-size:12.5px;color:var(--ink2);padding:6px 4px 2px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent,var(--blue));margin-right:6px"></i>Out '+money(total,tb0)+'</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--good);margin-right:6px"></i>In '+money(totIn,tb0)+'</span><span style="margin-left:auto;font-weight:700;color:var(--ink)">'+(totIn-total>=0?'+':'−')+money(Math.abs(totIn-total),tb0)+'</span></div></div>';
@@ -1864,35 +1922,55 @@ function viewSpend(tab, tabs){
   h+='<h2>Biggest expenses</h2>';
   (S.repAcct==='all'?L:[tabByName(S.repAcct)]).forEach(function(tb){ if(!tb) return; var its=spend.filter(function(i){ return i.tab===tb.name; }), tt=its.reduce(function(a,i){return a+i.amt;},0);
     var top=groupBy(its,function(i){return i.key;},function(i){return i.name;}).slice(0,S.repAcct==='all'?5:10);
-    h+='<div class="card" style="margin-bottom:10px"><div class="bar"><div class="t"><b>'+esc(short(tb.name))+'</b><b>'+money(tt,tb)+'</b></div></div>'+(top.length?hbars(top.map(function(x){ return {name:x.name,v:x.v,logo:1,sub:x.cat+(x.n>1?' · '+x.n+' times':'')}; }),tt,tb):'<div class="bar"><span class="s">Nothing spent in this period.</span></div>')+'</div>'; });
+    h+='<div class="card" style="margin-bottom:10px"><div class="bar" style="cursor:pointer" onclick="'+txTap(short(tb.name)+' \u00b7 '+rg[2],its)+'"><div class="t"><b>'+esc(short(tb.name))+' \u00b7 '+its.length+' transactions \u203a</b><b>'+money(tt,tb)+'</b></div></div>'+(top.length?hbars(top.map(function(x){ return {name:x.name,v:x.v,logo:1,key:x.key,sub:x.cat+(x.n>1?' \u00b7 '+x.n+' times':'')}; }),tt,tb,function(x){ return txTap(x.name+' \u00b7 '+short(tb.name),its.filter(function(i){return i.key===x.key;}),x.name); }):'<div class="bar"><span class="s">Nothing spent in this period.</span></div>')+'</div>'; });
   // 4. next 12 months, from what's planned in the sheet
   var t=S.data.today, nx=repItems(addDays(t,1),addDays(t,365)).filter(function(i){ return i.kind==='out'&&(withT||i.cat!=='Transfers'); }), nxT=nx.reduce(function(a,i){return a+i.amt;},0);
   var nTop=groupBy(nx,function(i){return i.key;},function(i){return i.name;}).slice(0,10);
+  function nxTap(x){ return txTap(x.name+' \u00b7 next 12 months',nx.filter(function(i){return i.key===x.key;}),x.name); }
   h+='<h2>Next 12 months</h2><div class="card"><div class="bar"><div class="t"><span>Planned in the sheet</span><b>'+money(nxT,tb0)+'</b></div><div class="s" style="font-size:12.5px;color:var(--ink3);margin-top:4px">The biggest upcoming expenses, from the bills already in your sheet'+(nx.length?' up to '+esc(dayLabel(nx.reduce(function(a,i){return i.date>a?i.date:a;},'')) ):'')+'.</div></div>'
-    +(nTop.length?hbars(nTop.map(function(x){ return {name:x.name,v:x.v,logo:1,sub:x.cat+(x.n>1?' · '+x.n+' payments':'')}; }),nxT,tb0):'<div class="bar"><span class="s">No future expenses in the sheet yet. Tools → Plan a new year fills them in.</span></div>')+'</div>';
+    +(nTop.length?hbars(nTop.map(function(x){ return {name:x.name,v:x.v,logo:1,key:x.key,sub:x.cat+(x.n>1?' \u00b7 '+x.n+' payments':'')}; }),nxT,tb0,nxTap):'<div class="bar"><span class="s">No future expenses in the sheet yet. Tools → Plan a new year fills them in.</span></div>')+'</div>';
   // 5. categories
   var cg=groupBy(spend,function(i){return i.cat;},function(i){return i.cat;});
   h+='<h2>By category <small>tap one to see what’s in it</small></h2><div class="card">'+(cg.length?hbars(cg.map(function(x){ return {name:x.name,v:x.v,sub:x.n+' spends'}; }),total,tb0,function(x){ return 'S.repCat=S.repCat===\''+jsq(x.name)+'\'?null:\''+jsq(x.name)+'\';render()'; }):'<div class="bar"><span class="s">Nothing spent in this period.</span></div>')+'</div>';
   if(S.repCat){ var ci=spend.filter(function(i){ return i.cat===S.repCat; }), names=groupBy(ci,function(i){return i.key;},function(i){return i.name;});
-    h+='<div class="card" style="margin-top:10px"><div class="bar"><div class="t"><b>'+esc(S.repCat)+'</b><button class="chip" onclick="S.repCat=null;render()">Close</button></div><div class="s" style="font-size:12.5px;color:var(--ink3);margin-top:4px">Tap a name to move it to another category. Every spend with that name moves with it, past and future.</div></div>'
-      +names.map(function(x){ return '<button class="row" onclick="openCat(\''+jsq(x.name)+'\',\''+jsq(x.cat)+'\')"><span class="k" style="display:flex;align-items:center;gap:10px">'+logoHtml(x.name,'out')+'<span>'+esc(x.name)+'<small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">'+x.n+' spend'+(x.n===1?'':'s')+' · change category ›</small></span></span><span class="s">'+money(x.v,tb0)+'</span></button>'; }).join('')+'</div>'; }
+    h+='<div class="card" style="margin-top:10px" id="catbox"><div class="bar"><div class="t"><b>'+esc(S.repCat)+'</b><button class="chip" onclick="S.repCat=null;render()">Close</button></div><div class="s" style="font-size:12.5px;color:var(--ink3);margin-top:4px">'+names.length+' names, '+ci.length+' transactions. Tap a name to see its transactions, or Move to change its category. Similar spends can move with it.</div>'
+      +'<button class="btn ghost" style="margin-top:10px;width:100%" onclick="'+txTap(S.repCat+' \u00b7 '+rg[2],ci)+'">See all '+ci.length+' transactions</button></div>'
+      +names.map(function(x){ return '<div class="row" style="gap:8px"><button style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left" onclick="'+txTap(x.name,ci.filter(function(i){return i.key===x.key;}),x.name)+'">'+logoHtml(x.name,'out')+'<span style="min-width:0"><span class="k" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.name)+'</span><small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">'+x.n+' transaction'+(x.n===1?'':'s')+' \u00b7 '+money(x.v,tb0)+'</small></span></button><button class="chip" onclick="openCat(\''+jsq(x.name)+'\',\''+jsq(x.cat)+'\')">Move</button></div>'; }).join('')+'</div>'; }
   h+='<p class="note">Transfers between your own accounts (like money moved to Spending or Savings) aren’t counted as spending unless you switch them on above, so nothing is counted twice.</p>';
   $('view').innerHTML=h;
 }
-/* change a name's category (shared with Flo through the App Settings tab) */
+/* change a name's category; then offer to move its family and look-alikes too (shared with Flo through App Settings) */
+var FAM_LABEL={golf:'golf',gym:'gym & fitness',footy:'footy',coffee:'coffee',fastfood:'fast food',delivery:'food delivery',supermarket:'supermarket',fuel:'petrol',streaming:'streaming',telco:'phone & internet',chemist:'chemist',betting:'betting',vape:'vape',parking:'parking & tolls',hair:'hair',bnpl:'buy now pay later',clothes:'clothes',health:'health',transfer:'transfer'};
 function openCat(name, cur){
   openSheet(sheetHead('Category')+'<div class="card"><div class="tx">'+logoHtml(name,'out')+'<span class="nm">'+esc(name)+'<small>Now: '+esc(cur)+'</small></span></div></div>'
     +'<div class="lbl2">Move it to</div><div class="chips" style="flex-wrap:wrap;overflow:visible">'+allCats().map(function(c){ return '<button class="chip '+(c===cur?'on':'')+'" onclick="catSet(\''+jsq(name)+'\',\''+jsq(c)+'\')">'+esc(c)+'</button>'; }).join('')+'</div>'
-    +'<label class="field"><span class="fl">Or make a new category</span><input id="newcat" placeholder="e.g. Golf trips" autocomplete="off" autocapitalize="words"></label>'
+    +'<label class="field"><span class="fl">Or make a new category</span><input id="newcat" placeholder="e.g. Golf" autocomplete="off" autocapitalize="words"></label>'
     +'<button class="btn ghost" style="margin-top:10px;width:100%" onclick="var v=$(\'newcat\').value.trim();if(v)catSet(\''+jsq(name)+'\',capWords(v))">Use new category</button>'
-    +'<p class="note" style="margin-top:12px">Every spend called “'+esc(name)+'” moves, past and future. Saved for both of you.</p></div><div class="ft"></div>');
+    +'<p class="note" style="margin-top:12px">Every spend called “'+esc(name)+'” moves, past and future. Next you can bring similar spends along too. Saved for both of you.</p></div><div class="ft"></div>');
 }
-function catSet(name, cat){ var k=repKey(name);
-  function local(){ var loc={}; try{ loc=JSON.parse(store('bt_cats')||'{}')||{}; }catch(e){} loc[k]=cat; store('bt_cats',JSON.stringify(loc)); }
-  local(); if(S.data){ S.data.cats=S.data.cats||{}; S.data.cats[k]=cat; } closeSheet(); render(); toast('Moved to '+cat);
-  call('catSave',{name:k,cat:cat}).then(function(r){ if(r&&r.cats&&S.data){ S.data.cats=r.cats; } })
-   .catch(function(e){ if(/unknown action/i.test(String(e&&e.message))) toast('Saved on this phone. Update the sheet code so Flo sees it too.'); else toast(cleanErr(e)); });
-}
+function catSaveMany(list){
+  var loc={}; try{ loc=JSON.parse(store('bt_cats')||'{}')||{}; }catch(e){}
+  list.forEach(function(x){ loc[x.name]=x.cat; if(S.data){ S.data.cats=S.data.cats||{}; S.data.cats[x.name]=x.cat; } }); store('bt_cats',JSON.stringify(loc));
+  return call('catSave',{items:list}).then(function(r){ if(r&&r.cats&&S.data) S.data.cats=r.cats; })
+   .catch(function(e){ if(/unknown action/i.test(String(e&&e.message))) toast('Saved on this phone. Update the sheet code so Flo sees it too.'); else toast(cleanErr(e)); }); }
+var SIM=null;
+function catSet(name, cat){
+  catSaveMany([{name:repKey(name),cat:cat}]); closeSheet();
+  var sim=similarNames(name,cat);
+  if(!sim.list.length&&!sim.fam){ render(); toast('Moved to '+cat); return; }
+  SIM={name:name,cat:cat,fam:sim.fam,list:sim.list.map(function(x){ x.on=true; return x; }),famOn:!!sim.fam};
+  setTimeout(drawSim,320); render(); }
+function drawSim(){ var s=SIM;
+  var h=sheetHead('Move similar spends?')+'<div class="writes" style="margin-top:0">Moved <b>'+esc(s.name)+'</b> to <b>'+esc(s.cat)+'</b>.'+(s.list.length?' These look like the same kind of spend. Untick any that don’t belong.':'')+'</div>';
+  if(s.list.length) h+='<div class="card" style="margin-top:10px">'+s.list.map(function(x,i){ return '<button class="row" onclick="SIM.list['+i+'].on=!SIM.list['+i+'].on;drawSim()"><span class="k" style="display:flex;align-items:center;gap:10px;text-align:left">'+logoHtml(x.name,'out')+'<span>'+esc(x.name)+'<small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">now '+esc(x.cat)+' · '+esc(x.why)+'</small></span></span><span class="sw'+(x.on?' on':'')+'"></span></button>'; }).join('')+'</div>';
+  if(s.fam) h+='<button class="toggle" style="width:100%;margin-top:10px" onclick="SIM.famOn=!SIM.famOn;drawSim()"><span style="text-align:left">New '+esc(FAM_LABEL[s.fam]||s.fam)+' spends go to '+esc(s.cat)+' automatically<small style="display:block;color:var(--ink3);font-weight:400;font-size:12px">So next time a '+esc(FAM_LABEL[s.fam]||s.fam)+' spend turns up, it’s already sorted</small></span><span class="sw'+(s.famOn?' on':'')+'"></span></button>';
+  var n=s.list.filter(function(x){return x.on;}).length;
+  h+='</div><div class="ft"><div class="btnrow"><button class="btn ghost" onclick="SIM.list.forEach(function(x){x.on=false;});simSave()">Just that one</button><button class="btn" onclick="simSave()">'+(n?'Move '+n+' more':'Done')+'</button></div></div>';
+  openSheet(h); }
+function simSave(){ var s=SIM, list=s.list.filter(function(x){return x.on;}).map(function(x){ return {name:x.key,cat:s.cat}; });
+  if(s.fam&&s.famOn) list.push({name:'group:'+s.fam,cat:s.cat});
+  closeSheet(); if(list.length){ catSaveMany(list); toast('Moved '+(s.list.filter(function(x){return x.on;}).length+1)+' to '+s.cat); } else toast('Moved to '+s.cat);
+  SIM=null; render(); }
 /* ---------- Look ahead: pick a date, see where every account will be ---------- */
 function dayOn(tab, date){ var best=null; for(var i=0;i<tab.days.length;i++){ if(tab.days[i].date<=date) best=tab.days[i]; else break; } return best; }
 function lastDate(tab){ return tab.days.length?tab.days[tab.days.length-1].date:S.data.today; }
@@ -2241,7 +2319,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='12 Dec 2026 \u00b7 v23';
+var APP_VERSION='12 Dec 2026 \u00b7 v24';
 var MENU_TOOLS=[['S.plan=\'spend\';go(\'insights\')','rise','Spending reports']].concat(QA_LIST,[['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
