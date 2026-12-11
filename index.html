@@ -1826,38 +1826,62 @@ function aheadChart(tab, from, to){
 }
 
 /* ---------- Sheet: rows exactly like the tab, with its colour bands ---------- */
-function viewSheet(tab, tabs){
-  var L=tab.layout, t=S.data.today, idx=tab.days.findIndex(function(x){ return x.date>=t; }); if(idx<0) idx=tab.days.length-1;
-  if(S.sheetTab!==tab.name){ S.sheetTab=tab.name; S.sFrom=Math.max(0,idx-21); S.sTo=Math.min(tab.days.length,idx+45); }
-  $('bandExtra').innerHTML=acctSwitch('render()');
-  var cols=[{i:L.day,n:'Day'},{i:L.date,n:short(tab.headers[L.date])},{i:L.run,n:runName(tab)}].concat(L.amounts.map(function(a){return {i:a.i,n:short(a.name),amt:1};})).concat(L.notes.map(function(n){return {i:n.i,n:short(n.name),note:1};}));
-  var h=tabs+'<div class="sheetbtns"><button class="more" '+(S.sFrom>0?'':'disabled')+' onclick="sheetMore(-1)">\u2191 Earlier</button>'
-    +'<button class="more" onclick="S.sheetTab=null;render()">Today</button>'
-    +'<button class="more" '+(S.sTo<tab.days.length?'':'disabled')+' onclick="sheetMore(1)">Later \u2193</button></div>'
-    +'<div class="sheetwrap"><table class="sheettab"><thead><tr>'+cols.map(function(c,k){ return '<th class="'+(k<2?'stk'+k:'')+(c.note?' nt':'')+'">'+esc(c.n)+'</th>'; }).join('')+'</tr></thead><tbody>';
-  tab.days.slice(S.sFrom,S.sTo).forEach(function(x){
-    h+='<tr class="'+(x.date===t?'today':'')+(x.date<t?' past':'')+'" onclick="openDay(\''+jsq(tab.name)+'\','+x.r+')">'+cols.map(function(c,k){
+function sheetCols(tab){ var L=tab.layout;
+  return [{i:L.day,n:'Day'},{i:L.date,n:short(tab.headers[L.date])},{i:L.run,n:runName(tab)}].concat(L.amounts.map(function(a){return {i:a.i,n:short(a.name),amt:1};})).concat(L.notes.map(function(n){return {i:n.i,n:short(n.name),note:1};})); }
+function sheetRows(tab, from, to){ var L=tab.layout, t=S.data.today, cols=sheetCols(tab), h='';
+  tab.days.slice(from,to).forEach(function(x){
+    h+='<tr data-date="'+x.date+'" class="'+(x.date===t?'today':'')+(x.date<t?' past':'')+'" onclick="openDay(\''+jsq(tab.name)+'\','+x.r+')">'+cols.map(function(c,k){
       var v=x.d[c.i]||'', st=cfStyle(cfFor(tab,c.i,v));
       if(c.i===L.day) v=v.trim().slice(0,3);
       return '<td class="'+(k<2?'stk'+k:'')+(c.amt||c.i===L.run?' num':'')+(c.note?' nt':'')+'" style="'+st+'">'+esc(v)+'</td>'; }).join('')+'</tr>'; });
-  h+='</tbody></table></div>'
-    +'<p class="note">Showing '+esc(dayLabel(tab.days[S.sFrom].date))+' to '+esc(dayLabel(tab.days[S.sTo-1].date))+'. More days load as you scroll. Colours come from your sheet\u2019s own rules. Tap any row to edit it.</p>';
-  var keep=S.sheetKeep; S.sheetKeep=null;
-  $('view').innerHTML=h;
-  var w=document.querySelector('.sheetwrap');
-  if(keep){ w.scrollTop = keep.dir<0 ? (w.scrollHeight-keep.h+keep.top) : keep.top; }
-  else { var tr=w&&w.querySelector('tr.today'); if(tr) w.scrollTop=tr.offsetTop-80; }
-  w.onscroll=function(){ if(S.sheetBusy) return;
-    if(w.scrollTop+w.clientHeight>w.scrollHeight-120 && S.sTo<tab.days.length) sheetMore(1,true);
-    else if(w.scrollTop<60 && S.sFrom>0) sheetMore(-1,true); };
+  return h; }
+function sheetInfo(tab){ var n=$('sheetNote'), e=$('sbEarlier'), l=$('sbLater');
+  if(n) n.innerHTML='Showing '+esc(dayLabel(tab.days[S.sFrom].date))+' to '+esc(dayLabel(tab.days[S.sTo-1].date))+'. More days load as you scroll. Colours come from your sheet’s own rules. Tap any row to edit it.';
+  if(e) e.disabled=!(S.sFrom>0); if(l) l.disabled=!(S.sTo<tab.days.length); }
+/* remember which day is at the top of the table, so a refresh or redraw comes back to the same spot */
+function sheetMark(w){ var head=w.querySelector('thead'), hh=head?head.offsetHeight:0, rows=w.querySelectorAll('tbody tr');
+  for(var i=0;i<rows.length;i++){ var r=rows[i]; if(r.offsetTop+r.offsetHeight>w.scrollTop+hh){ S.sheetAnchor={date:r.getAttribute('data-date'), off:r.offsetTop-w.scrollTop}; return; } } }
+function viewSheet(tab, tabs){
+  var t=S.data.today, idx=tab.days.findIndex(function(x){ return x.date>=t; }); if(idx<0) idx=tab.days.length-1;
+  if(S.sheetTab!==tab.name||S.sheetGoToday){ S.sheetTab=tab.name; S.sheetGoToday=false; S.sheetAnchor=null; S.sFrom=Math.max(0,idx-60); S.sTo=Math.min(tab.days.length,idx+120); }
+  S.sFrom=Math.max(0,Math.min(S.sFrom,tab.days.length-1)); S.sTo=Math.max(S.sFrom+1,Math.min(S.sTo,tab.days.length));
+  if(S.sheetAnchor){ var ai=tab.days.findIndex(function(x){ return x.date===S.sheetAnchor.date; });
+    if(ai<0) S.sheetAnchor=null; else { if(ai<S.sFrom) S.sFrom=Math.max(0,ai-30); if(ai>=S.sTo) S.sTo=Math.min(tab.days.length,ai+60); } }
+  $('bandExtra').innerHTML=acctSwitch('render()');
+  var cols=sheetCols(tab);
+  var h=tabs+'<div class="sheetbtns"><button class="more" id="sbEarlier" onclick="sheetMore(-1)">↑ Earlier</button>'
+    +'<button class="more" onclick="S.sheetGoToday=true;render()">Today</button>'
+    +'<button class="more" id="sbLater" onclick="sheetMore(1)">Later ↓</button></div>'
+    +'<div class="sheetwrap"><table class="sheettab"><thead><tr>'+cols.map(function(c,k){ return '<th class="'+(k<2?'stk'+k:'')+(c.note?' nt':'')+'">'+esc(c.n)+'</th>'; }).join('')+'</tr></thead><tbody>'
+    +sheetRows(tab,S.sFrom,S.sTo)+'</tbody></table></div><p class="note" id="sheetNote"></p>';
+  $('view').innerHTML=h; sheetInfo(tab);
+  var w=document.querySelector('.sheetwrap'); if(!w) return;
+  var target=S.sheetAnchor?w.querySelector('tr[data-date="'+S.sheetAnchor.date+'"]'):null;
+  if(target) w.scrollTop=target.offsetTop-S.sheetAnchor.off;
+  else { var tr=w.querySelector('tr.today'), head=w.querySelector('thead'); if(tr) w.scrollTop=tr.offsetTop-(head?head.offsetHeight:0)-4; }
+  var ticking=false;
+  w.onscroll=function(){ if(ticking) return; ticking=true;
+    requestAnimationFrame(function(){ ticking=false; sheetMark(w);
+      if(S.sheetLoading) return;
+      if(w.scrollTop+w.clientHeight>w.scrollHeight-300 && S.sTo<tab.days.length) sheetMore(1,true);
+      else if(w.scrollTop<300 && S.sFrom>0) sheetMore(-1,true); }); };
 }
+/* add days to the top or bottom in place: nothing else on screen is rebuilt, and the rows you're looking at stay put */
 function sheetMore(dir, fromScroll){
-  var tab=curTab(), w=document.querySelector('.sheetwrap'); if(!tab||!w) return;
-  S.sheetBusy=true; setTimeout(function(){ S.sheetBusy=false; },250);
-  S.sheetKeep={dir:dir, h:w.scrollHeight, top:w.scrollTop};
-  if(dir<0) S.sFrom=Math.max(0,S.sFrom-60); else S.sTo=Math.min(tab.days.length,S.sTo+60);
-  var y=window.scrollY; render(); window.scrollTo(0,y);
-  if(!fromScroll && dir>0){ var w2=document.querySelector('.sheetwrap'); w2.scrollTop=w2.scrollTop+240; }
+  var tab=curTab(), w=document.querySelector('.sheetwrap'), body=w&&w.querySelector('tbody'); if(!tab||!body) return;
+  S.sheetLoading=true;
+  if(dir<0){ if(S.sFrom<=0){ S.sheetLoading=false; return; }
+    var nf=Math.max(0,S.sFrom-45), before=w.scrollHeight, top=w.scrollTop;
+    body.insertAdjacentHTML('afterbegin',sheetRows(tab,nf,S.sFrom)); S.sFrom=nf;
+    w.scrollTop=top+(w.scrollHeight-before);
+    if(!fromScroll) w.scrollTo({top:Math.max(0,w.scrollTop-240),behavior:'smooth'});
+  } else { if(S.sTo>=tab.days.length){ S.sheetLoading=false; return; }
+    var nt=Math.min(tab.days.length,S.sTo+45);
+    body.insertAdjacentHTML('beforeend',sheetRows(tab,S.sTo,nt)); S.sTo=nt;
+    if(!fromScroll) w.scrollTo({top:w.scrollTop+240,behavior:'smooth'});
+  }
+  sheetInfo(tab); sheetMark(w);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ S.sheetLoading=false; }); });
 }
 
 /* ---------- Find & update a bill or spend ---------- */
@@ -2102,7 +2126,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='12 Dec 2026 \u00b7 v20';
+var APP_VERSION='12 Dec 2026 \u00b7 v21';
 var MENU_TOOLS=QA_LIST.concat([['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
