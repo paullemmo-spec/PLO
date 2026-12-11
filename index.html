@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>PLO</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>
 /* Runs before anything is drawn: picks this phone's theme, so the very first frame is the right colour, and loads only that theme's font. */
 var FONTS={classic:'Poppins:wght@400;500;600;700',glazed:'Manrope:wght@400;500;600;700;800',
@@ -1325,7 +1325,9 @@ function store(k,v){
   if(k==='bt_who'){ if(v===undefined) return (BOOT&&BOOT.who)||lsGet(k); if(BOOT) BOOT.who=v||''; }
   else if(PREFKEYS.indexOf(k)>=0){
     if(v===undefined) return Object.prototype.hasOwnProperty.call(PREFS,k)?PREFS[k]:lsGet(k);
-    if(v===null) delete PREFS[k]; else PREFS[k]=String(v); queuePrefs(k);
+    var was=Object.prototype.hasOwnProperty.call(PREFS,k)?PREFS[k]:(lsGet(k)==null?undefined:lsGet(k));
+    if(v===null) delete PREFS[k]; else PREFS[k]=String(v);
+    if((v===null?undefined:String(v))!==was) queuePrefs(k);
   }
   try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){ return null; }
 }
@@ -1497,6 +1499,8 @@ function readCache(){ try{ var c=localStorage.getItem('bt_cache'); return c?JSON
 function showData(d, quiet){
   var y=window.scrollY, same=S.data && S.data.tabs && d.tabs && S.data.tabs.length===d.tabs.length && S.data.tabs.every(function(t,i){ var n=d.tabs[i];
     return n && t.name===n.name && JSON.stringify(t.days||t.rows)===JSON.stringify(n.days||n.rows); }) && S.data.today===d.today;
+  if(same && S.data && $('app') && !$('app').classList.contains('hidden')){ var keepCats=S.data.cats; S.data=d; if(!d.cats&&keepCats) d.cats=keepCats;
+    var l=document.querySelector('.fig .lbl span'); if(l) l.textContent=l.textContent.replace(' \u00b7 checking sheet\u2026',''); return; }
   S.data=d; if(quiet && same) return;
   applyTheme(); ['lock','paused'].forEach(function(id){$(id).classList.add('hidden');});
   $('app').classList.remove('hidden'); $('nav').classList.remove('hidden');
@@ -1509,8 +1513,15 @@ function boot(manual){
   if(!S.data){ $('lock').classList.add('hidden'); $('paused').classList.add('hidden'); $('app').classList.remove('hidden');
     $('bandExtra').innerHTML='<div class="skel" style="height:44px;margin-top:18px;border-radius:14px"></div><div class="skel" style="height:210px;margin-top:14px;border-radius:26px"></div>';
     $('view').innerHTML='<div class="skel" style="height:96px;margin-top:14px;border-radius:24px"></div><div class="skel" style="height:64px;margin-top:22px"></div><div class="skel" style="height:64px;margin-top:10px"></div><div class="skel" style="height:64px;margin-top:10px"></div>'; }
-  var hadData=!!S.data;
-  /* 1) quick: recent months + the months ahead */
+  var hadData=!!S.data, hadFull=hadData && !S.data.quick && !S.data.tabs.some(function(t){ return t.partial; });
+  if(hadFull){
+    /* already have everything from last time: one trip for the full, fresh copy; redraw only if it changed */
+    call('bootstrap',{}).then(function(f){ if(run!==BOOTING) return; S.fresh=true; showData(f, true); saveCache(f); if(manual) toast('Up to date'); })
+      .catch(function(e){ toast('Couldn\u2019t load: '+cleanErr(e)); })
+      .finally(function(){ if(b && run===BOOTING) b.querySelector('svg').classList.remove('spin'); });
+    return;
+  }
+  /* first time on this phone: 1) quick (recent months + the months ahead), then 2) full history */
   call('bootstrap',{quick:true}).then(function(d){
     if(run!==BOOTING) return;
     var needFull=d.tabs.some(function(t){ return t.partial; });
@@ -2230,7 +2241,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='12 Dec 2026 \u00b7 v22';
+var APP_VERSION='12 Dec 2026 \u00b7 v23';
 var MENU_TOOLS=[['S.plan=\'spend\';go(\'insights\')','rise','Spending reports']].concat(QA_LIST,[['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
