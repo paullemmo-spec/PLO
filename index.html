@@ -1148,6 +1148,59 @@ function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; 
   html[data-theme="aqua"] .sw.on{background:linear-gradient(180deg,#A6F58A,#2DBB45)}
   html[data-theme="aqua"] .qa svg{color:#0090E0}
 
+
+  /* ======================= THEMED SCREEN CHANGES (overlays) ======================= */
+  .fxl{position:fixed;inset:0;pointer-events:none;z-index:96;overflow:hidden}
+  /* Glazed: a dewy sheen slides across */
+  .fx-glaze::before{content:"";position:absolute;top:-20%;bottom:-20%;width:45%;left:-60%;background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.55) 45%,rgba(255,240,230,.25) 55%,transparent 100%);filter:blur(6px);animation:fxGlaze .7s cubic-bezier(.3,.6,.2,1) forwards}
+  @keyframes fxGlaze{to{left:120%}}
+  /* Clubhouse: freshly mown fairway stripes roll across */
+  .fx-fairway{display:flex}
+  .fx-fairway i{flex:1;transform:translateY(-102%);animation:fxMow .62s cubic-bezier(.65,0,.35,1) forwards}
+  .fx-fairway i:nth-child(odd){background:#2F4A35}.fx-fairway i:nth-child(even){background:#3B5C42}
+  @keyframes fxMow{0%{transform:translateY(-102%)}45%,55%{transform:translateY(0)}100%{transform:translateY(102%)}}
+  /* Windows 95: window outline grows from the taskbar */
+  .fx-win95 i{position:absolute;left:4px;bottom:4px;border:2px dotted #000;animation:fxWin .26s steps(4,end) forwards}
+  html[data-dark="1"] .fx-win95 i{border-color:#fff}
+  @keyframes fxWin{from{width:70px;height:22px}to{width:calc(100% - 8px);height:calc(100% - 8px)}}
+  /* XP: the green block progress bar */
+  .fx-xp i{position:absolute;left:50%;top:calc(var(--safe-t) + 70px);width:170px;height:14px;margin-left:-85px;border:1px solid #6B86B4;border-radius:3px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);overflow:hidden}
+  .fx-xp i::before{content:"";position:absolute;inset:2px;width:40px;background:repeating-linear-gradient(90deg,#3EBF3E 0 8px,transparent 8px 10px);animation:fxXp .55s linear forwards}
+  @keyframes fxXp{from{transform:translateX(-42px)}to{transform:translateX(170px)}}
+  /* Handheld: four-shade stripes close and open like an old game battle screen */
+  .fx-gb i{position:absolute;left:0;right:0;height:12.5%;background:#0F380F;animation:fxGbL .42s steps(6,end) forwards}
+  .fx-gb i:nth-child(even){animation-name:fxGbR;background:#306230}
+  @keyframes fxGbL{0%{transform:translateX(-100%)}50%{transform:translateX(0)}100%{transform:translateX(100%)}}
+  @keyframes fxGbR{0%{transform:translateX(100%)}50%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+  /* Cyborg: a targeting scan line sweeps down */
+  .fx-scan i{position:absolute;left:0;right:0;top:-4px;height:3px;background:#7FE3FF;box-shadow:0 0 14px 4px rgba(127,227,255,.65);animation:fxScan .5s cubic-bezier(.4,0,.6,1) forwards}
+  .fx-scan b{position:absolute;left:16px;top:calc(var(--safe-t) + 74px);font:500 11px 'Share Tech Mono',ui-monospace,monospace;letter-spacing:.2em;color:#FF5A4F;animation:fxBlink .5s steps(1) forwards}
+  @keyframes fxScan{to{top:100%}}
+  @keyframes fxBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+  /* Miami: a neon tube buzzes on across the screen */
+  .fx-neon i{position:absolute;left:8%;right:8%;top:42%;height:3px;border-radius:3px;background:#FF3EA5;box-shadow:0 0 10px 3px rgba(255,62,165,.8),0 0 30px 8px rgba(0,225,217,.35);transform:scaleX(0);animation:fxNeon .5s ease-out forwards}
+  @keyframes fxNeon{0%{transform:scaleX(0);opacity:1}30%{transform:scaleX(1);opacity:1}38%{opacity:.2}46%{opacity:1}54%{opacity:.35}62%{opacity:1}100%{transform:scaleX(1);opacity:0}}
+  /* Vice '02: PS2 loading screen */
+  .fx-vice{background:#05040F;animation:fxViceOut .5s ease-in forwards}
+  .fx-vice b{position:absolute;left:0;right:0;top:44%;text-align:center;font:400 30px 'Kaushan Script',cursive;color:#FF4FB4;-webkit-text-stroke:1px #1E3CFF;text-shadow:0 0 12px rgba(255,79,180,.7)}
+  .fx-vice i{position:absolute;left:22%;right:22%;top:calc(44% + 52px);height:6px;background:rgba(255,255,255,.12);overflow:hidden}
+  .fx-vice i::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FF4FB4,#3FE0FF);transform-origin:left;animation:fxViceBar .32s ease-out forwards}
+  @keyframes fxViceBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes fxViceOut{0%,62%{opacity:1}100%{opacity:0}}
+  /* Deco: a gold fan of rays opens from the bottom */
+  .fx-deco i{position:absolute;left:50%;bottom:-60vmax;width:160vmax;height:160vmax;margin-left:-80vmax;border-radius:50%;background:repeating-conic-gradient(from -90deg,rgba(214,182,104,.55) 0 2.5deg,transparent 2.5deg 9deg);-webkit-mask-image:radial-gradient(circle,transparent 18%,#000 19%,#000 60%,transparent 62%);mask-image:radial-gradient(circle,transparent 18%,#000 19%,#000 60%,transparent 62%);animation:fxDeco .7s cubic-bezier(.5,0,.2,1) forwards}
+  @keyframes fxDeco{0%{transform:rotate(-40deg) scale(.4);opacity:0}45%{opacity:1}100%{transform:rotate(0) scale(1);opacity:0}}
+  /* Rad '90s: confetti shapes burst out */
+  .fx-confetti i{position:absolute;left:50%;top:45%;width:16px;height:16px;animation:fxBurst .6s cubic-bezier(.2,.8,.3,1) forwards}
+  .fx-confetti i.tri{width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:18px solid #FFD400}
+  .fx-confetti i.dot{border-radius:50%;border:4px solid #00A8A0;background:transparent}
+  .fx-confetti i.sq{background:#FF3EA5;transform:rotate(20deg)}
+  .fx-confetti i.zz{width:26px;height:10px;background:radial-gradient(circle at 25% 100%,transparent 5px,#7B2FF7 5px 8px,transparent 8px),radial-gradient(circle at 75% 0,transparent 5px,#7B2FF7 5px 8px,transparent 8px)}
+  @keyframes fxBurst{0%{transform:translate(-50%,-50%) scale(.3) rotate(0);opacity:1}80%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1) rotate(var(--r));opacity:0}}
+  /* Aqua: bubbles rise */
+  .fx-bubbles i{position:absolute;bottom:-60px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 12%,rgba(255,255,255,.25) 13%,rgba(120,210,255,.18) 60%,rgba(255,255,255,.55) 100%);box-shadow:inset 0 0 6px rgba(255,255,255,.7);animation:fxBubble .8s cubic-bezier(.3,.6,.4,1) forwards}
+  @keyframes fxBubble{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-110vh) translateX(var(--x)) scale(1);opacity:.2}}
+
   /* zoom-rects for Macintosh '84 screen changes */
   .zoomr{position:fixed;inset:0;pointer-events:none;z-index:95}
   .zoomr i{position:absolute;left:50%;top:50%;border:2px solid #000;mix-blend-mode:difference;border-color:#fff}
@@ -1495,14 +1548,13 @@ function openMyLink(){
 var ORDER=['home','insights','admin','list'];
 function go(v){ var from=S.view; S.view=v; S.days=10; window.scrollTo(0,0); render(); viewFx(ORDER.indexOf(v)>=ORDER.indexOf(from)?1:-1, from===v); }
 /* Theme motion: Classic glides, Clubhouse fades, Neo Tokyo + Cyberpunk glitch */
+/* A short-lived overlay for the themed screen changes */
+function fxLayer(cls, html, ms){ var l=document.createElement('div'); l.className='fxl '+cls; l.innerHTML=html||''; document.body.appendChild(l); setTimeout(function(){ l.remove(); }, ms); return l; }
 function viewFx(dir, same){
   var RMx=false; try{ RMx=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   if(RMx) return; var t=document.documentElement.getAttribute('data-theme'), app=$('app');
   var parts=[$('bandExtra'),$('view')].filter(Boolean); if(!app||!app.animate) return;
-  if(t==='glazed'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,filter:'blur(10px)',transform:'scale(.975) translateY(6px)'},{opacity:1,filter:'blur(0)',transform:'none'}],{duration:620,delay:i*70,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}); });
-    return;
-  }
+  function each(frames, opt){ parts.forEach(function(el,i){ var o={}; for(var k in opt) o[k]=opt[k]; o.delay=(opt.delay||0)+(opt.stagger||0)*i; delete o.stagger; if(!o.fill) o.fill='backwards'; el.animate(typeof frames==='function'?frames(i):frames,o); }); }
   if(t==='cyber'){
     var hard=t==='cyber', k=hard?1:.55;
     app.classList.add('glitching'); setTimeout(function(){ app.classList.remove('glitching'); }, hard?420:320);
@@ -1516,50 +1568,58 @@ function viewFx(dir, same){
       {transform:'translate(0,0)',clipPath:'inset(0 0 0 0)',filter:'none'}
     ],{duration:hard?420:320,delay:i*40,easing:'linear'}); });
     var fx=document.createElement('div'); fx.className='glitchfx '+t; document.body.appendChild(fx); setTimeout(function(){ fx.remove(); }, hard?460:340);
-  } else if(t==='mac'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'scale(.94) translateY(10px)'},{opacity:1,transform:'none'}],{duration:460,delay:i*50,easing:'cubic-bezier(.2,1.25,.4,1)',fill:'backwards'}); });
     return;
-  } else if(t==='mac84'){
+  }
+  if(t==='glazed'){ /* Rhode-style: soft focus melts away, with a dewy glaze sheen */
+    fxLayer('fx-glaze','',760);
+    each([{opacity:0,filter:'blur(10px)',transform:'scale(.975) translateY(6px)'},{opacity:1,filter:'blur(0)',transform:'none'}],{duration:620,stagger:70,easing:'cubic-bezier(.22,1,.36,1)'});
+  } else if(t==='club'){ /* clubhouse: mown fairway stripes roll through, then the page settles like a scorecard */
+    fxLayer('fx-fairway','<i></i><i></i><i></i><i></i><i></i><i></i>',660);
+    each([{opacity:0,transform:'translateY(10px)'},{opacity:0,offset:.4},{opacity:1,transform:'none'}],{duration:620,stagger:60,easing:'cubic-bezier(.25,.8,.3,1)'});
+  } else if(t==='mac'){ /* the Dock "genie": the page pours up out of the bottom bar */
+    each([{opacity:.2,transform:'scale(.55,.15)',transformOrigin:'50% 100%'},{opacity:1,transform:'scale(1.02,1.04)',transformOrigin:'50% 100%',offset:.7},{opacity:1,transform:'none',transformOrigin:'50% 100%'}],{duration:440,stagger:40,easing:'cubic-bezier(.3,.7,.3,1)'});
+  } else if(t==='mac84'){ /* System 1 zoom rectangles */
     var z=document.createElement('div'); z.className='zoomr'; z.innerHTML='<i></i><i></i><i></i>'; document.body.appendChild(z);
     [].forEach.call(z.children,function(r,i){ r.animate([{width:'10%',height:'8%',transform:'translate(-50%,-50%)',opacity:1},{width:'100%',height:'100%',transform:'translate(-50%,-50%)',opacity:1}],{duration:260,delay:i*60,easing:'steps(5,end)',fill:'both'}); });
     setTimeout(function(){ z.remove(); },460);
-    parts.forEach(function(el){ el.animate([{opacity:0},{opacity:0,offset:.6},{opacity:1}],{duration:380,easing:'steps(2,end)'}); });
-    return;
-  } else if(t==='win95'){
-    parts.forEach(function(el,i){ el.animate([{transform:'scale(.6)',opacity:0,transformOrigin:'50% 100%'},{transform:'scale(.85)',opacity:1,offset:.5},{transform:'none',opacity:1}],{duration:200,delay:i*30,easing:'steps(3,end)',fill:'backwards'}); });
-    return;
-  } else if(t==='xp'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:320,delay:i*60,easing:'ease-out',fill:'backwards'}); });
-    return;
-  } else if(t==='vice'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'scale(1.04)',filter:'brightness(0)'},{opacity:1,filter:'brightness(1.4)',offset:.6},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:i*60,easing:'ease-out',fill:'backwards'}); });
-    return;
-  } else if(t==='deco'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,clipPath:'inset(0 50% 0 50%)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],{duration:520,delay:i*70,easing:'cubic-bezier(.6,0,.2,1)',fill:'backwards'}); });
-    return;
-  } else if(t==='rad90'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'scale(.82) rotate('+(i%2?3:-3)+'deg)'},{opacity:1,transform:'scale(1.04) rotate(0)',offset:.7},{transform:'none'}],{duration:380,delay:i*55,easing:'cubic-bezier(.3,1.6,.5,1)',fill:'backwards'}); });
-    return;
-  } else if(t==='aqua'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translateY(22px) scale(.97)'},{opacity:1,transform:'none'}],{duration:520,delay:i*70,easing:'cubic-bezier(.2,1.1,.3,1)',fill:'backwards'}); });
-    return;
-  } else if(t==='ios1'){
-    var dx=dir<0?-1:1; parts.forEach(function(el){ el.animate([{transform:'translateX('+(dx*100)+'%)'},{transform:'none'}],{duration:340,easing:'cubic-bezier(.25,.1,.25,1)',fill:'backwards'}); });
-    return;
-  } else if(t==='cyborg'){
-    parts.forEach(function(el,i){ el.animate([{clipPath:'inset(0 0 100% 0)',filter:'brightness(1.8) hue-rotate(-20deg)'},{clipPath:'inset(0 0 0 0)',filter:'brightness(1.2)',offset:.8},{clipPath:'inset(0 0 0 0)',filter:'none'}],{duration:420,delay:i*70,easing:'steps(8,end)',fill:'backwards'}); });
-    return;
-  } else if(t==='miami'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translateX(-24px) skewX(-8deg)'},{opacity:1,offset:.25},{opacity:.4,offset:.35},{opacity:1,transform:'none'}],{duration:480,delay:i*70,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'}); });
-    return;
-  } else if(t==='gb'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translateX('+(dir<0?-16:16)+'px)'},{opacity:1,transform:'none'}],{duration:280,delay:i*40,easing:'steps(4,end)',fill:'backwards'}); });
-    return;
-  } else if(t==='club'){
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420,delay:i*60,easing:'ease-out',fill:'backwards'}); });
-  } else {
-    var dx=same?0:28*dir;
-    parts.forEach(function(el,i){ el.animate([{opacity:0,transform:'translate3d('+dx+'px,'+(same?8:0)+'px,0) scale(.985)'},{opacity:1,transform:'none'}],{duration:620,delay:i*50,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}); });
+    each([{opacity:0},{opacity:0,offset:.6},{opacity:1}],{duration:380,easing:'steps(2,end)'});
+  } else if(t==='win95'){ /* window outline grows out of the taskbar, then the window snaps in */
+    fxLayer('fx-win95','<i></i>',300);
+    each([{opacity:0},{opacity:0,offset:.7},{opacity:1}],{duration:300,easing:'steps(1,end)'});
+  } else if(t==='xp'){ /* XP boot-style green block progress bar while the page fades in */
+    fxLayer('fx-xp','<i></i>',580);
+    each([{opacity:0},{opacity:0,offset:.35},{opacity:1}],{duration:560,stagger:60,easing:'ease-out'});
+  } else if(t==='gb'){ /* pocket-console battle stripes */
+    fxLayer('fx-gb','<i style="top:0"></i><i style="top:12.5%"></i><i style="top:25%"></i><i style="top:37.5%"></i><i style="top:50%"></i><i style="top:62.5%"></i><i style="top:75%"></i><i style="top:87.5%"></i>',440);
+    each([{opacity:0},{opacity:0,offset:.5},{opacity:1}],{duration:420,easing:'steps(3,end)'});
+  } else if(t==='ios1'){ /* the original iPhone push: whole screen slides across */
+    var dx=same?0:(dir<0?-1:1);
+    if(same) each([{opacity:0},{opacity:1}],{duration:250,easing:'ease-out'});
+    else each([{transform:'translateX('+(dx*100)+'%)'},{transform:'none'}],{duration:350,easing:'cubic-bezier(.25,.1,.25,1)'});
+  } else if(t==='cyborg'){ /* targeting scan: a line sweeps down and the readout draws in behind it */
+    fxLayer('fx-scan','<i></i><b>SCANNING…</b>',540);
+    each([{clipPath:'inset(0 0 100% 0)',filter:'brightness(1.8) hue-rotate(-20deg)'},{clipPath:'inset(0 0 0 0)',filter:'brightness(1.2)',offset:.85},{clipPath:'inset(0 0 0 0)',filter:'none'}],{duration:500,stagger:50,easing:'steps(10,end)'});
+  } else if(t==='miami'){ /* a neon sign buzzing on */
+    fxLayer('fx-neon','<i></i>',520);
+    each([{opacity:0,transform:'translateX(-18px) skewX(-6deg)'},{opacity:1,offset:.3},{opacity:.25,offset:.4},{opacity:1,offset:.5},{opacity:.6,offset:.6},{opacity:1,transform:'none'}],{duration:520,stagger:60,easing:'cubic-bezier(.2,.9,.3,1)'});
+  } else if(t==='vice'){ /* PS2 loading screen */
+    fxLayer('fx-vice','<b>Loading…</b><i></i>',520);
+    each([{opacity:0,transform:'scale(1.03)'},{opacity:0,offset:.55},{opacity:1,transform:'none'}],{duration:560,easing:'ease-out'});
+  } else if(t==='deco'){ /* a gold fan opens, then the page is revealed from the centre */
+    fxLayer('fx-deco','<i></i>',740);
+    each([{opacity:0,clipPath:'inset(0 50% 0 50%)'},{opacity:1,clipPath:'inset(0 0 0 0)'}],{duration:560,delay:120,stagger:70,easing:'cubic-bezier(.6,0,.2,1)'});
+  } else if(t==='rad90'){ /* confetti burst and a bouncy pop */
+    var sh=['tri','dot','sq','zz'], h='';
+    for(var c=0;c<10;c++){ var a=c/10*Math.PI*2+Math.random()*.4, r=120+Math.random()*90; h+='<i class="'+sh[c%4]+'" style="--x:'+Math.round(Math.cos(a)*r)+'px;--y:'+Math.round(Math.sin(a)*r)+'px;--r:'+Math.round(Math.random()*360-180)+'deg"></i>'; }
+    fxLayer('fx-confetti',h,640);
+    each(function(i){ return [{opacity:0,transform:'scale(.82) rotate('+(i%2?3:-3)+'deg)'},{opacity:1,transform:'scale(1.04) rotate(0)',offset:.7},{transform:'none'}]; },{duration:400,stagger:55,easing:'cubic-bezier(.3,1.6,.5,1)'});
+  } else if(t==='aqua'){ /* bubbles rise and the page floats up */
+    var hb=''; for(var q=0;q<9;q++){ var s=14+Math.round(Math.random()*34); hb+='<i style="left:'+Math.round(5+Math.random()*88)+'%;width:'+s+'px;height:'+s+'px;--x:'+Math.round(Math.random()*60-30)+'px;animation-delay:'+Math.round(Math.random()*160)+'ms"></i>'; }
+    fxLayer('fx-bubbles',hb,1000);
+    each([{opacity:0,transform:'translateY(22px) scale(.97)'},{opacity:1,transform:'none'}],{duration:560,stagger:70,easing:'cubic-bezier(.2,1.1,.3,1)'});
+  } else { /* Classic: a smooth glide */
+    var gx=same?0:28*dir;
+    each([{opacity:0,transform:'translate3d('+gx+'px,'+(same?8:0)+'px,0) scale(.985)'},{opacity:1,transform:'none'}],{duration:620,stagger:50,easing:'cubic-bezier(.22,1,.36,1)'});
   }
 }
 function render(){
@@ -2042,7 +2102,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='11 Dec 2026 \u00b7 v19';
+var APP_VERSION='12 Dec 2026 \u00b7 v20';
 var MENU_TOOLS=QA_LIST.concat([['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
