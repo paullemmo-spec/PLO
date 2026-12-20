@@ -1,6 +1,6 @@
 /* PLO-SERVER */
 /* Loaded by the sheet's loader script. Edit here, push, and both phones pick it up within ~5 minutes. */
-const SERVER_VERSION = '12 Dec 2026 \u00b7 v24';
+const SERVER_VERSION = '21 Dec 2026 \u00b7 v25';
 /**
  * PLO BUDGET APP: Google Sheets web app
  * ------------------------------------------------------------------
@@ -151,6 +151,7 @@ function apiRun_(action, pin, payload) {
     case 'bootstrap': return bootstrap_(ctx, payload);
     case 'addSpend':  return addSpend_(ctx, payload);
     case 'saveDay':   return saveDay_(ctx, payload);
+    case 'countItem': return countItem_(ctx, payload);
     case 'editItems': return editItems_(ctx, payload);
     case 'moveItem':  return moveItem_(ctx, payload);
     case 'bulkChange': return bulkChange_(ctx, payload);
@@ -616,6 +617,25 @@ function addSpend_(ctx, p) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** A spend that's in the note but not in the money cell: add just the amount to the cell, in the style it's already written. */
+function countItem_(ctx, p) {
+  requireEdit_(ctx);
+  const X = ledgerFor_(ctx, p.tab), amt = r2_(p.amt), row = parseInt(p.row, 10);
+  if (!(amt > 0)) throw new Error('No amount');
+  if (!(row > X.hi.headerRow)) throw new Error('Bad row');
+  const col = X.L.amounts.filter(a => a.i === Number(p.col))[0];
+  if (!col) throw new Error('Pick a column');
+  const lock = LockService.getDocumentLock(); lock.waitLock(20000);
+  try {
+    const cell = X.sh.getRange(row, col.i + 1), f = cell.getFormula(), pm = parseMoney_(f, cell.getValue());
+    if (pm) { if (!pm.style && pm.terms.length) pm.style = colStyle_(X.sh, X.hi, col.i); pm.terms.push(amt); writeTerms_(cell, pm); }
+    else if (f) cell.setFormula('=SUM((' + f.slice(1) + ')+' + noteAmt_(amt) + ')');
+    else cell.setValue(amt);
+    SpreadsheetApp.flush();
+    return dayOut_(X.sh, X.hi, row, X.tz);
+  } finally { lock.releaseLock(); }
 }
 
 /** Edit a whole day in raw form: money cells as "70+45.26" and the note text. */

@@ -32,7 +32,7 @@ var BOOT=(function(){ var h={}, api='', who='';
   try{ if(h.api) localStorage.setItem('bt_api',h.api); api=h.api||localStorage.getItem('bt_api')||'';
        if(h.u){ who=(h.u==='flo'||h.u==='partner')?'partner':'owner'; localStorage.setItem('bt_who',who); } else who=localStorage.getItem('bt_who')||''; }catch(e){ api=h.api||''; }
   return {who:who, prefs:{}, url:'', data:null, api:api}; })();
-var PREFKEYS=['bt_theme','bt_mode','bt_acct','bt_acctId','bt_lastCol','bt_gameScore','bt_apday','bt_apfirst','bt_cats'];
+var PREFKEYS=['bt_theme','bt_mode','bt_acct','bt_acctId','bt_lastCol','bt_gameScore','bt_apday','bt_apfirst','bt_cats','bt_okNotes'];
 var PREFS=(BOOT&&BOOT.prefs)||{};
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 (function(){ var t=PREFS.bt_theme||lsGet('bt_theme'), m=PREFS.bt_mode||lsGet('bt_mode'), w=(BOOT&&BOOT.who)||lsGet('bt_who');
@@ -1454,8 +1454,14 @@ function dayItems(tab, day){
         /* money-in columns first when the amount matches one, then spending */
         col=take(cols.filter(function(a){return a.kind==='in';}),p.amt,sub)||take(cols.filter(function(a){return a.kind!=='in';}),p.amt,sub); }
       else if(parsed.length===1&&filled.length===1){ col=filled[0]; p.amt=rem[col.i].reduce(function(x,y){return x+y;},0); rem[col.i]=[]; }
-      items.push({name:p.name, amt:p.amt, kind:col&&col.kind==='in'?'in':'out', col:col?col.name:(filled.length===1?filled[0].name:null), note:nt.i, fromNote:p.amt!==null, r:day.r, date:day.date});
+      items.push({name:p.name, amt:p.amt, kind:col&&col.kind==='in'?'in':'out', col:col?col.name:(filled.length===1?filled[0].name:null), note:nt.i, fromNote:p.amt!==null, nocol:p.amt!==null&&!col, r:day.r, date:day.date});
     });
+    /* note items with no match: if together they make up what's left in one column (e.g. Phone 128.96 + Internet 47 = 175.96), they're counted */
+    var loose=items.filter(function(it){ return it.nocol&&it.note===nt.i; });
+    if(loose.length){ var sum=loose.reduce(function(x,it){return x+it.amt;},0), hit=null;
+      cols.forEach(function(a){ var left=rem[a.i].reduce(function(x,y){return x+y;},0); if(!hit&&rem[a.i].length&&Math.abs(left-sum)<0.005) hit=a; });
+      loose.forEach(function(it){ delete it.nocol; if(hit){ it.col=hit.name; it.kind=hit.kind==='in'?'in':'out'; } else it.uncounted=true; });
+      if(hit) rem[hit.i]=[]; }
   });
   /* whatever is left has no name in the notes: show it anyway, as money in or out by its column */
   L.amounts.forEach(function(a){ var left=rem[a.i].filter(function(x){return Math.abs(x)>=0.005;}); if(!left.length) return;
@@ -1664,7 +1670,7 @@ function viewHome(){
     +(function(){ var r=cfFor(tab,tab.layout.run,td.d[tab.layout.run]); return r?'<span class="cfband" style="'+cfStyle(r)+'">'+esc(cfLabel(r))+' band</span>':''; })()
     +'<div class="chipsrow"><div class="glass"><span>Out in '+esc(mname)+'</span><b>'+money(ms.total,tab)+'</b></div><div class="glass"><span>In in '+esc(mname)+'</span><b>'+money(inn,tab)+'</b></div></div>'
     +sparkline(tab)+'</div>';
-  $('view').innerHTML='<button class="searchbar" onclick="openSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find &amp; update a bill or spend</button>'+qaHtml()+'<h2>Recent activity<small>'+esc(short(tab.name))+'</small></h2>'+activityHtml(tab, S.days)
+  $('view').innerHTML='<button class="searchbar" onclick="openSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find &amp; update a bill or spend</button>'+qaHtml()+uncountedBanner()+'<h2>Recent activity<small>'+esc(short(tab.name))+'</small></h2>'+activityHtml(tab, S.days)
     +(S.days<100000?'<div class="btnrow"><button class="more" onclick="S.days+=30;render()">Show more</button><button class="more" onclick="S.days=100000;render()">Show all history</button></div>':'');
 }
 
@@ -1752,6 +1758,7 @@ function itemTap(i, tab, inSheet){
   return txRow(i,tab); }
 function txRow(it, tab){
   var amt=it.amt==null?'':(it.kind==='in'?'+':'\u2212')+money(it.amt,tab);
+  if(it.uncounted) return '<div class="tx">'+logoHtml(it.name,it.kind)+'<span class="nm">'+esc(it.name)+'<small style="color:var(--warn)">\u26A0 In the note, not in the sheet total</small></span><span class="amt" style="color:var(--ink3)">'+money(it.amt,tab)+'</span></div>';
   var bn=brandName(it.name), sub=it.unnamed?(it.kind==='in'?'Money in':'Money out')+' \u00b7 no name in the notes':(bn?bn+' \u00b7 ':'')+(it.kind==='in'?'Money in':(it.col?short(it.col):'Spent'));
   return '<div class="tx">'+logoHtml(it.name,it.kind)+'<span class="nm">'+esc(it.name)+'<small>'+esc(sub)+'</small></span><span class="amt '+(it.kind==='in'?'in':'')+'">'+amt+'</span></div>';
 }
@@ -2319,7 +2326,7 @@ function itCol(){ var tab=tabByName(IT.tab), day=tab.days.filter(function(d){ret
 var QA_ICONS={"rep": "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>", "move": "<path d=\"M4 7h11\"/><path d=\"M12 3l4 4-4 4\"/><path d=\"M20 17H9\"/><path d=\"M12 13l-4 4 4 4\"/>", "rise": "<path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M8 15l2.5 2.5L16 13\"/>", "year": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/><path d=\"M12 13v5M9.5 15.5h5\"/>", "new": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M12 9v6M9 12h6\"/>", "pen": "<path d=\"M4 20h4L19 9l-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>"};
 function qaIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+QA_ICONS[k]+'</svg>'; }
 var QA_LIST=[['openRepeats()','rep','Repeating bills'],['openMovePick()','move','Move a bill'],['openBulk()','rise','Pay rise or new price'],['openWeekday()','cal','Weekday-only bills'],['openYear()','year','Plan a new year'],['withAdm(openNewTab)','new','New sheet']];
-var APP_VERSION='12 Dec 2026 \u00b7 v24';
+var APP_VERSION='21 Dec 2026 \u00b7 v25';
 var MENU_TOOLS=[['S.plan=\'spend\';go(\'insights\')','rise','Spending reports']].concat(QA_LIST,[['withAdm(openRename)','pen','Rename sheets']]);
 function qaHtml(){ if(!ledgers().length) return '';
   return '<div class="qa-h"><span>Tools</span></div><div class="qa">'+QA_LIST.map(function(q){ return '<button onclick="'+q[0]+'">'+qaIcon(q[1])+'<span>'+q[2]+'</span></button>'; }).join('')+'</div>'; }
@@ -2664,18 +2671,79 @@ function openDay(tabName, r){
   h+='<div class="hd"><button onclick="closeSheet()">Close</button><b>'+esc(dayLabel(day.date))+'</b><span></span></div><div class="bd">';
   h+='<div class="card">'+dayItems(tab,day).map(function(it){ return itemTap(it,tab,true); }).join('')
     +'<div class="tx" style="color:var(--ink3)"><span class="nm">'+esc(runName(tab))+'</span><span class="amt" style="color:var(--ink)">'+esc(day.d[L.run])+'</span></div></div>';
+  h+=dayItems(tab,day).filter(function(it){return it.uncounted;}).map(function(it){ return unCard(tab,day,it,false); }).join('');
   if(canEdit){
     h+='<div class="lbl2">Fix this day (exactly as it is in the sheet)</div>';
     L.amounts.forEach(function(a){ var raw=day.raw[a.i]||'', m=/^=sum\((.*)\)$/i.exec(raw);
       h+='<label class="field"><span class="fl">'+esc(short(a.name))+'</span><input inputmode="decimal" data-c="'+a.i+'" value="'+esc(m?m[1]:raw)+'" placeholder="e.g. 70+45.26"></label>'; });
     L.notes.forEach(function(nt){ h+='<label class="field"><span class="fl">'+esc(short(nt.name))+'</span><textarea data-c="'+nt.i+'">'+esc(day.d[nt.i])+'</textarea></label>'; });
+    h+='<div id="dayHint"></div>';
   }
   h+='</div><div class="ft"><div class="btnrow"><button class="btn ghost" onclick="closeSheet();setTimeout(function(){openAdd(\''+day.date+'\')},280)">Add to this day</button>'
     +(canEdit?'<button class="btn" id="dayBtn" onclick="saveDay()">Save</button>':'')+'</div></div>';
   openSheet(h);
+  D.warned=false; D.was=dayItems(tab,day).filter(function(it){return it.uncounted;}).map(unKey);
+  document.querySelectorAll('#sheet [data-c]').forEach(function(el){ el.addEventListener('input',function(){ D.warned=false; dayHint(); }); });
 }
+/* ---------- Notes vs totals: a spend written in the note but missing from the money cell ---------- */
+function unKey(it){ return it.date+'|'+String(it.name).toLowerCase()+'|'+noteAmt(it.amt); }
+function okNotes(){ try{ return JSON.parse(store('bt_okNotes')||'[]')||[]; }catch(e){ return []; } }
+function unCols(tab,it){ return tab.layout.amounts.filter(function(a){ return a.note===it.note; })
+  .sort(function(a,b){ var inc=/income|transfer (from|in|back)|from savings|refund|winning|rebate|payment from|reimburs/i.test(it.name); return ((a.kind==='in')===inc?0:1)-((b.kind==='in')===inc?0:1); }); }
+function unCard(tab,day,it,list){
+  var cols=unCols(tab,it), k=jsq(tab.name)+'\','+day.r+','+it.amt;
+  return '<div class="card" style="margin-top:10px;padding:12px 14px;border:1px solid var(--warn)">'
+    +(list?'<div style="font-size:12px;color:var(--ink3);margin-bottom:2px">'+esc(short(tab.name))+' \u00b7 '+esc(dayLabel(day.date))+'</div>':'')
+    +'<div style="font-weight:600">'+esc(it.name)+' '+money(it.amt,tab)+'</div>'
+    +'<div style="font-size:13px;color:var(--ink2);margin:2px 0 8px">It\u2019s in the note but not in the sheet\u2019s total, so the Running Total doesn\u2019t include it.</div>'
+    +(function(){ var un=dayItems(tab,day).filter(function(x){ return x.unnamed&&cols.some(function(c){return c.i===x.colIdx;}); });
+      return un.length?'<div style="font-size:13px;color:var(--warn);margin:-4px 0 8px">That day also has '+un.map(function(x){return money(x.amt,tab);}).join(' and ')+' in '+esc(short(un[0].col))+' with no name. If that\u2019s the same spend at an old amount, fix the day instead: <button class="linkbtn" style="color:inherit;text-decoration:underline" onclick="closeSheet();setTimeout(function(){openDay(\''+jsq(tab.name)+'\','+day.r+')},280)">open '+esc(dayLabel(day.date))+'</button></div>':''; })()
+    +'<div class="chips" style="flex-wrap:wrap;overflow:visible">'+cols.map(function(a,n){ return '<button class="chip'+(n?'':' on')+'" onclick="countItem(\''+k+','+a.i+',this)">Add to '+esc(short(a.name))+'</button>'; }).join('')
+    +(list?'<button class="chip" onclick="unOk(\''+jsq(unKey(it))+'\')">It\u2019s fine as is</button>':'')+'</div></div>';
+}
+function countItem(tabName,r,amt,colIdx,btn){
+  if(btn){ btn.disabled=true; btn.textContent='Adding\u2026'; }
+  var tab=tabByName(tabName), day=tab.days.filter(function(d){return d.r===r;})[0], col=tab.layout.amounts.filter(function(a){return a.i===colIdx;})[0];
+  function done(nd){ var ix=tab.days.findIndex(function(d){return d.r===nd.r;}); if(ix>=0) tab.days[ix]=nd;
+    toast('Added '+money(amt,tab)+' to '+short(col.name)); var open=$('sheet')&&$('sheet').classList.contains('show'); closeSheet(); render();
+    if(D.list) setTimeout(openUncounted,300); else if(open) setTimeout(function(){ openDay(tabName,r); },300); boot(); }
+  call('countItem',{tab:tabName,row:r,col:colIdx,amt:amt}).then(function(nd){ if(!nd||nd.r==null) throw new Error('Unknown action'); done(nd); }).catch(function(e){
+    if(!/unknown action/i.test(String(e&&e.message))){ if(btn){ btn.disabled=false; btn.textContent='Add to '+short(col.name); } toast(cleanErr(e)); return; }
+    /* older sheet code: rewrite the day's cell instead */
+    var pm=parseMoney(day.raw[colIdx]||''), cells={}; cells[colIdx]=pm?pm.terms.concat([amt]).map(noteAmt).join('+'):noteAmt(amt);
+    call('saveDay',{tab:tabName,row:r,cells:cells,expect:day.raw}).then(done).catch(function(e2){ if(btn){ btn.disabled=false; btn.textContent='Add to '+short(col.name); } toast(cleanErr(e2)); });
+  }); }
+function unOk(k){ var a=okNotes(); if(a.indexOf(k)<0) a.push(k); store('bt_okNotes',JSON.stringify(a.slice(-300))); closeSheet(); render(); if(uncountedAll().length) setTimeout(openUncounted,300); }
+function uncountedAll(){ var t=S.data.today, from=addDays(t,-60), to=addDays(t,120), ok=okNotes(), out=[];
+  ledgers().forEach(function(tab){ tab.days.forEach(function(d){ if(d.date<from||d.date>to) return;
+    dayItems(tab,d).forEach(function(it){ if(it.uncounted&&ok.indexOf(unKey(it))<0) out.push({tab:tab,day:d,it:it}); }); }); });
+  return out; }
+function uncountedBanner(){ var u=uncountedAll(); if(!u.length) return '';
+  return '<button class="card" onclick="openUncounted()" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:12px 0 0;padding:12px 14px;border:1px solid var(--warn)"><span style="font-size:20px">\u26A0\uFE0F</span><span style="flex:1"><b>'+(u.length===1?'1 spend isn\u2019t':u.length+' spends aren\u2019t')+' in the sheet total</b><small style="display:block;color:var(--ink3)">'+esc(u.slice(0,2).map(function(x){return x.it.name+' '+money(x.it.amt,x.tab);}).join(', '))+(u.length>2?' and more':'')+'. Tap to fix.</small></span><span>\u203A</span></button>'; }
+function openUncounted(){ var u=uncountedAll(); D={list:true};
+  if(!u.length){ closeSheet(); toast('All notes match the totals'); return; }
+  openSheet(sheetHead('Notes vs totals')+'<div class="writes" style="margin-top:0">These are written in a day\u2019s note but their amount isn\u2019t in that day\u2019s money cell. Add each one to the right column, or keep it as is if it doesn\u2019t belong (e.g. money someone paid you back).</div>'
+    +u.map(function(x){ return unCard(x.tab,x.day,x.it,true); }).join('')+'</div><div class="ft"></div>'); }
+/* live check while fixing a day by hand */
+function dayHint(){ var el=$('dayHint'); if(!el) return;
+  var tab=tabByName(D.tab), day=tab.days.filter(function(d){return d.r===D.r;})[0], tmp={r:day.r,date:day.date,raw:day.raw.slice(),d:day.d.slice()};
+  document.querySelectorAll('#sheet [data-c]').forEach(function(f){ var c=+f.getAttribute('data-c'), v=f.value.trim();
+    if(f.tagName==='TEXTAREA'){ tmp.d[c]=f.value; return; }
+    var e=v.replace(/[$,\s]/g,''); tmp.raw[c]=/[+\-*\/]/.test(e.replace(/^-/,''))?'=SUM('+e+')':e; tmp.d[c]=String(evalExpr(e)||''); });
+  var un=dayItems(tab,tmp).filter(function(it){return it.uncounted;});
+  el.innerHTML=un.map(function(it){ var cols=unCols(tab,it), isNew=D.was.indexOf(unKey(it))<0;
+    return '<div class="card" style="margin-top:10px;padding:12px 14px;border:1px solid var(--warn)"><div style="font-size:13px;margin-bottom:8px"><b>'+esc(it.name)+' '+money(it.amt,tab)+'</b> is in the note but not in the amounts above'+(isNew?', so the sheet total won\u2019t include it.':'.')+'</div>'
+      +'<div class="chips" style="flex-wrap:wrap;overflow:visible">'+cols.map(function(a,n){ return '<button class="chip'+(n?'':' on')+'" onclick="dayAddTo('+a.i+','+it.amt+')">Add to '+esc(short(a.name))+'</button>'; }).join('')+'</div></div>'; }).join('');
+  var bt=$('dayBtn'); if(bt&&!un.some(function(it){ return D.was.indexOf(unKey(it))<0; })){ D.warned=false; bt.textContent='Save'; }
+  return un; }
+function dayAddTo(c,amt){ var f=document.querySelector('#sheet input[data-c="'+c+'"]'); if(!f) return; var v=f.value.trim().replace(/^=\s*(sum)?\s*\(?/i,'').replace(/\)$/,'');
+  f.value=v?v+'+'+noteAmt(amt):noteAmt(amt); dayHint(); }
 function saveDay(){
   var tab=tabByName(D.tab), day=tab.days.filter(function(d){return d.r===D.r;})[0], cells={};
+  var un=(dayHint()||[]).filter(function(it){ return D.was.indexOf(unKey(it))<0; });
+  if(un.length&&!D.warned){ D.warned=true; $('dayBtn').textContent='Save note only';
+    var hEl=$('dayHint'); if(hEl&&hEl.scrollIntoView) hEl.scrollIntoView({behavior:'smooth',block:'center'});
+    toast(un.length===1?un[0].name+' isn\u2019t in the amounts yet. Add it, or tap Save again to keep it note-only.':'Some note items aren\u2019t in the amounts yet.'); return; }
   document.querySelectorAll('#sheet [data-c]').forEach(function(el){ cells[el.getAttribute('data-c')]=el.value; });
   var b=$('dayBtn'); b.disabled=true; b.textContent='Saving…';
   call('saveDay',{tab:D.tab,row:D.r,cells:cells,expect:day.raw}).then(function(nd){
@@ -2899,6 +2967,8 @@ var Mock=(function(){
         if(rm) parts.splice(idx,1); else parts[idx]=(it.newName||it.name)+' ('+noteAmt(it.newAmt)+')'; d.raw[it.note]=parts.join(' / ');
         t.recalc(d.r); done++; });
       return {done:done}; }
+    if(action==='countItem'){ var d3=t.days.filter(function(x){return x.r===p.row;})[0], pm3=parseMoney(d3.raw[p.col]||''), c3={};
+      c3[p.col]=pm3&&pm3.terms.length?pm3.terms.concat([p.amt]).map(noteAmt).join('+'):noteAmt(p.amt); action='saveDay'; p={tab:p.tab,row:p.row,cells:c3}; }
     if(action==='saveDay'){ var d2=t.days.filter(function(x){return x.r===p.row;})[0];
       Object.keys(p.cells).forEach(function(k){ var v=String(p.cells[k]).replace(/[$,\s]/g,''), isNote=t.layout.notes.some(function(n){return n.i==k;});
         d2.raw[k]=isNote?p.cells[k]:(v===''?'':/^-?\d+(\.\d+)?$/.test(v)?v:'=SUM('+v+')'); }); t.recalc(d2.r); return JSON.parse(JSON.stringify(d2)); }
